@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meeting Cost Ticker</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface-2: #1a1a26;
+    --border: #2a2a3a;
+    --text: #e0e0e8;
+    --text-dim: #6a6a80;
+    --accent: #00e599;
+    --accent-glow: rgba(0, 229, 153, 0.15);
+    --red: #ff4466;
+    --red-glow: rgba(255, 68, 102, 0.15);
+    --amber: #ffaa00;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; max-width: 800px; margin: 0 auto; padding: 40px 24px; }
+
+  .header {
+    text-align: center;
+    margin-bottom: 48px;
+    animation: fadeDown 0.6s ease-out;
+  }
+
+  .header .badge {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: var(--accent-glow);
+    border: 1px solid rgba(0, 229, 153, 0.2);
+    padding: 6px 16px;
+    border-radius: 20px;
+    margin-bottom: 20px;
+  }
+
+  .header h1 { font-size: 36px; font-weight: 700; letter-spacing: -1px; margin-bottom: 8px; }
+  .header p { color: var(--text-dim); font-size: 16px; font-weight: 300; }
+
+  /* People Panel */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 32px;
+    animation: fadeUp 0.5s ease-out 0.1s both;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .headcount {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    background: var(--accent-glow);
+    border: 1px solid rgba(0, 229, 153, 0.15);
+    padding: 4px 12px;
+    border-radius: 20px;
+  }
+
+  .add-row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 4px;
+  }
+
+  .add-row input {
+    flex: 1;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-size: 15px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .add-row input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .add-row input::placeholder { color: var(--text-dim); opacity: 0.5; }
+
+  .select-wrap { position: relative; flex: 1; }
+
+  .select-wrap::after {
+    content: '▾';
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-dim);
+    pointer-events: none;
+    font-size: 13px;
+  }
+
+  .select-wrap select {
+    width: 100%;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 32px 12px 14px;
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-size: 15px;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .select-wrap select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .btn-add {
+    background: var(--accent);
+    color: #0a0a0f;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-family: 'Outfit', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .btn-add:hover { background: #00ffaa; box-shadow: 0 0 20px var(--accent-glow); }
+  .btn-add:active { transform: scale(0.96); }
+
+  .people-list {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .person {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    animation: slideIn 0.25s ease-out;
+  }
+
+  .person-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    flex-shrink: 0;
+    color: #0a0a0f;
+  }
+
+  .person-info { flex: 1; min-width: 0; }
+
+  .person-name {
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .person-salary {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  .person-cost {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--amber);
+    flex-shrink: 0;
+    min-width: 70px;
+    text-align: right;
+  }
+
+  .person-remove {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 18px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: all 0.15s;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+
+  .person-remove:hover { color: var(--red); background: var(--red-glow); }
+
+  .empty-state {
+    text-align: center;
+    padding: 32px 16px;
+    color: var(--text-dim);
+    font-size: 14px;
+  }
+
+  .empty-state span { font-size: 28px; display: block; margin-bottom: 8px; }
+
+  .quick-add {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .quick-add-label {
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    width: 100%;
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+
+  .chip {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 13px;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: 'Outfit', sans-serif;
+  }
+
+  .chip:hover { border-color: var(--accent); color: var(--text); background: rgba(0,229,153,0.05); }
+  .chip:active { transform: scale(0.96); }
+
+  /* Ticker */
+  .ticker-container {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px 32px;
+    text-align: center;
+    margin-bottom: 32px;
+    position: relative;
+    overflow: hidden;
+    animation: fadeUp 0.5s ease-out 0.2s both;
+  }
+
+  .ticker-container.running { border-color: rgba(255, 68, 102, 0.3); }
+
+  .ticker-container.running::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, var(--red-glow) 0%, transparent 70%);
+    pointer-events: none;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  .ticker-label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+  }
+
+  .ticker-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 72px;
+    font-weight: 700;
+    letter-spacing: -2px;
+    color: var(--text);
+    line-height: 1;
+    margin-bottom: 8px;
+    transition: color 0.3s;
+    position: relative;
+    z-index: 1;
+  }
+
+  .ticker-container.running .ticker-value {
+    color: var(--red);
+    text-shadow: 0 0 40px var(--red-glow);
+  }
+
+  .ticker-cents { font-size: 40px; opacity: 0.6; }
+
+  .ticker-rate {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    color: var(--text-dim);
+    position: relative;
+    z-index: 1;
+  }
+
+  .ticker-rate span { color: var(--amber); }
+
+  .timer {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 20px;
+    color: var(--text-dim);
+    margin-top: 20px;
+    letter-spacing: 2px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .timer .blink { animation: blink 1s step-end infinite; }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 16px;
+    animation: fadeUp 0.5s ease-out 0.3s both;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 16px 24px;
+    border: none;
+    border-radius: 12px;
+    font-family: 'Outfit', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+  }
+
+  .btn:active { transform: scale(0.97); }
+  .btn-start { background: var(--accent); color: #0a0a0f; }
+  .btn-start:hover { background: #00ffaa; box-shadow: 0 0 30px var(--accent-glow); }
+  .btn-stop { background: var(--red); color: #fff; }
+  .btn-stop:hover { background: #ff5577; box-shadow: 0 0 30px var(--red-glow); }
+  .btn-reset { background: var(--surface-2); color: var(--text-dim); border: 1px solid var(--border); flex: 0.5; }
+  .btn-reset:hover { border-color: var(--text-dim); color: var(--text); }
+  .btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none !important; }
+
+  /* Stats */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-top: 32px;
+    animation: fadeUp 0.5s ease-out 0.4s both;
+  }
+
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
+
+  .stat-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  @keyframes fadeDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }
+  @keyframes pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  @media (max-width: 600px) {
+    .add-row { flex-wrap: wrap; }
+    .add-row input, .select-wrap { flex: 1 1 100%; }
+    .btn-add { flex: 1 1 100%; }
+    .ticker-value { font-size: 48px; }
+    .ticker-cents { font-size: 28px; }
+    .stats { grid-template-columns: 1fr; }
+    .controls { flex-direction: column; }
+    .btn-reset { flex: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="badge">💸 Real-time tracking</div>
+    <h1>Meeting Cost Ticker</h1>
+    <p>See exactly what that meeting is costing</p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">Who's in the room?</div>
+      <div class="headcount" id="headcount">0 people</div>
+    </div>
+
+    <div class="add-row">
+      <input type="text" id="nameInput" placeholder="Name (optional)" maxlength="30">
+      <div class="select-wrap">
+        <select id="salaryInput">
+          <option value="50000">$50k — Junior</option>
+          <option value="75000">$75k — Mid-level</option>
+          <option value="100000" selected>$100k — Senior</option>
+          <option value="130000">$130k — Lead / Mgr</option>
+          <option value="175000">$175k — Director</option>
+          <option value="225000">$225k — VP</option>
+          <option value="300000">$300k — C-Suite</option>
+        </select>
+      </div>
+      <button class="btn-add" id="addBtn" onclick="addPerson()">+ Add</button>
+    </div>
+
+    <div class="people-list" id="peopleList">
+      <div class="empty-state">
+        <span>👥</span>
+        Add people to start tracking the cost
+      </div>
+    </div>
+
+    <div class="quick-add" id="quickAddBar">
+      <div class="quick-add-label">Quick add</div>
+      <button class="chip" onclick="quickAdd('', 100000)">+ Senior</button>
+      <button class="chip" onclick="quickAdd('', 130000)">+ Lead / Mgr</button>
+      <button class="chip" onclick="quickAdd('', 175000)">+ Director</button>
+      <button class="chip" onclick="quickAdd('', 225000)">+ VP</button>
+      <button class="chip" onclick="quickAdd('', 300000)">+ C-Suite</button>
+    </div>
+  </div>
+
+  <div class="ticker-container" id="tickerContainer">
+    <div class="ticker-label">Meeting cost</div>
+    <div class="ticker-value" id="tickerValue">$0<span class="ticker-cents">.00</span></div>
+    <div class="ticker-rate" id="tickerRate">Add people and hit start</div>
+    <div class="timer" id="timer"></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-start" id="startBtn" onclick="startMeeting()" disabled>Start Meeting</button>
+    <button class="btn btn-stop" id="stopBtn" onclick="stopMeeting()" style="display:none;">Stop</button>
+    <button class="btn btn-reset" id="resetBtn" onclick="resetMeeting()" disabled>Reset</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-label">Per Minute</div>
+      <div class="stat-value" id="perMinute">$0.00</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Per Hour</div>
+      <div class="stat-value" id="perHour">$0</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Coffees ☕</div>
+      <div class="stat-value" id="coffees">0</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const WORK_HOURS_PER_YEAR = 2080;
+  const COFFEE_PRICE = 5.50;
+
+  const SALARY_LABELS = {
+    50000: '$50k Junior',
+    75000: '$75k Mid',
+    100000: '$100k Senior',
+    130000: '$130k Lead',
+    175000: '$175k Director',
+    225000: '$225k VP',
+    300000: '$300k C-Suite',
+  };
+
+  const AVATAR_COLORS = [
+    '#00e599', '#ff4466', '#ffaa00', '#4488ff',
+    '#cc66ff', '#ff8844', '#44dddd', '#88cc44',
+    '#ff66aa', '#66aaff', '#ffcc00', '#44ff88',
+  ];
+
+  let people = [];
+  let running = false;
+  let startTime = null;
+  let elapsed = 0;
+  let pausedElapsed = 0;
+  let animFrame = null;
+  let personIdCounter = 0;
+
+  function salaryLabel(salary) {
+    return SALARY_LABELS[salary] || `$${(salary/1000).toFixed(0)}k`;
+  }
+
+  function hourlyRate(salary) {
+    return salary / WORK_HOURS_PER_YEAR;
+  }
+
+  function totalCostPerSecond() {
+    return people.reduce((sum, p) => sum + hourlyRate(p.salary) / 3600, 0);
+  }
+
+  function getInitials(name, index) {
+    if (!name) return `P${index + 1}`;
+    const parts = name.trim().split(/\s+/);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return parts[0].substring(0, 2).toUpperCase();
+  }
+
+  function addPerson(name, salary) {
+    name = name !== undefined ? name : document.getElementById('nameInput').value.trim();
+    salary = salary !== undefined ? salary : parseInt(document.getElementById('salaryInput').value);
+
+    people.push({ id: personIdCounter++, name, salary });
+    renderPeople();
+    updateButtonStates();
+
+    document.getElementById('nameInput').value = '';
+    document.getElementById('nameInput').focus();
+  }
+
+  function quickAdd(name, salary) {
+    addPerson(name, salary);
+  }
+
+  function removePerson(id) {
+    people = people.filter(p => p.id !== id);
+    renderPeople();
+    updateButtonStates();
+  }
+
+  function renderPeople() {
+    const list = document.getElementById('peopleList');
+    const count = document.getElementById('headcount');
+    count.textContent = `${people.length} ${people.length === 1 ? 'person' : 'people'}`;
+
+    if (people.length === 0) {
+      list.innerHTML = '<div class="empty-state"><span>👥</span>Add people to start tracking the cost</div>';
+      return;
+    }
+
+    list.innerHTML = people.map((p, i) => {
+      const color = AVATAR_COLORS[i % AVATAR_COLORS.length];
+      const initials = getInitials(p.name, i);
+      const displayName = p.name || `Person ${i + 1}`;
+      const rate = `$${hourlyRate(p.salary).toFixed(0)}/hr`;
+      return `
+        <div class="person" data-id="${p.id}">
+          <div class="person-avatar" style="background:${color}">${initials}</div>
+          <div class="person-info">
+            <div class="person-name">${displayName}</div>
+            <div class="person-salary">${salaryLabel(p.salary)} · ${rate}</div>
+          </div>
+          <div class="person-cost" data-person-cost="${p.id}">—</div>
+          ${!running ? `<button class="person-remove" onclick="removePerson(${p.id})">×</button>` : ''}
+        </div>`;
+    }).join('');
+  }
+
+  function updateButtonStates() {
+    document.getElementById('startBtn').disabled = people.length === 0;
+  }
+
+  function formatCurrency(amount) {
+    if (amount >= 1000) {
+      const whole = Math.floor(amount).toLocaleString();
+      const cents = (amount % 1).toFixed(2).slice(1);
+      return `$${whole}${cents}`;
+    }
+    const parts = amount.toFixed(2).split('.');
+    return `$${parts[0]}<span class="ticker-cents">.${parts[1]}</span>`;
+  }
+
+  function formatTime(seconds) {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = Math.floor(seconds % 60);
+    const colon = `<span class="blink">:</span>`;
+    if (h > 0) return `${String(h).padStart(2,'0')}${colon}${String(m).padStart(2,'0')}${colon}${String(s).padStart(2,'0')}`;
+    return `${String(m).padStart(2,'0')}${colon}${String(s).padStart(2,'0')}`;
+  }
+
+  function tick() {
+    if (!running) return;
+    const now = performance.now();
+    elapsed = pausedElapsed + (now - startTime) / 1000;
+    const totalCost = elapsed * totalCostPerSecond();
+
+    document.getElementById('tickerValue').innerHTML = formatCurrency(totalCost);
+    document.getElementById('timer').innerHTML = formatTime(elapsed);
+
+    people.forEach(p => {
+      const el = document.querySelector(`[data-person-cost="${p.id}"]`);
+      if (el) {
+        const cost = elapsed * hourlyRate(p.salary) / 3600;
+        el.textContent = `$${cost.toFixed(2)}`;
+      }
+    });
+
+    const cps = totalCostPerSecond();
+    document.getElementById('perMinute').textContent = `$${(cps * 60).toFixed(2)}`;
+    document.getElementById('perHour').textContent = `$${(cps * 3600).toFixed(0)}`;
+    document.getElementById('coffees').textContent = Math.floor(totalCost / COFFEE_PRICE).toLocaleString();
+
+    animFrame = requestAnimationFrame(tick);
+  }
+
+  function setEditingEnabled(enabled) {
+    document.getElementById('addBtn').disabled = !enabled;
+    document.getElementById('nameInput').disabled = !enabled;
+    document.getElementById('salaryInput').disabled = !enabled;
+    document.querySelectorAll('#quickAddBar .chip').forEach(el => el.disabled = !enabled);
+  }
+
+  function startMeeting() {
+    if (people.length === 0) return;
+    running = true;
+    startTime = performance.now();
+
+    document.getElementById('tickerContainer').classList.add('running');
+    document.getElementById('startBtn').style.display = 'none';
+    document.getElementById('stopBtn').style.display = 'block';
+    document.getElementById('resetBtn').disabled = true;
+
+    const cps = totalCostPerSecond();
+    document.getElementById('tickerRate').innerHTML =
+      `Burning <span>$${(cps * 60).toFixed(2)}/min</span> across ${people.length} ${people.length === 1 ? 'person' : 'people'}`;
+
+    setEditingEnabled(false);
+    renderPeople();
+    tick();
+  }
+
+  function stopMeeting() {
+    running = false;
+    pausedElapsed = elapsed;
+    cancelAnimationFrame(animFrame);
+
+    document.getElementById('tickerContainer').classList.remove('running');
+    document.getElementById('startBtn').style.display = 'block';
+    document.getElementById('startBtn').textContent = 'Resume';
+    document.getElementById('stopBtn').style.display = 'none';
+    document.getElementById('resetBtn').disabled = false;
+  }
+
+  function resetMeeting() {
+    running = false;
+    elapsed = 0;
+    pausedElapsed = 0;
+    cancelAnimationFrame(animFrame);
+
+    document.getElementById('tickerValue').innerHTML = '$0<span class="ticker-cents">.00</span>';
+    document.getElementById('timer').innerHTML = '';
+    document.getElementById('tickerRate').textContent = 'Add people and hit start';
+    document.getElementById('tickerContainer').classList.remove('running');
+    document.getElementById('startBtn').style.display = 'block';
+    document.getElementById('startBtn').textContent = 'Start Meeting';
+    document.getElementById('stopBtn').style.display = 'none';
+    document.getElementById('resetBtn').disabled = true;
+    document.getElementById('perMinute').textContent = '$0.00';
+    document.getElementById('perHour').textContent = '$0';
+    document.getElementById('coffees').textContent = '0';
+
+    setEditingEnabled(true);
+    renderPeople();
+  }
+
+  document.getElementById('nameInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addPerson();
+  });
+</script>
+</body>
+</html>
